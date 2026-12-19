@@ -1,6 +1,6 @@
 {
   "name": "akash-stationery-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Proprietary Passport & ID Photo Studio with client-side background removal, lighting, print sheet builder, and Gemini AI photo repair.",
   "main": "electron/main.mjs",
   "scripts": {

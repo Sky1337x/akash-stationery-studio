@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Layers, Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
+import { PsdIcon } from './PsdIcon';
 import { PAPER_SIZES } from '../constants/presets';
 import type { PassportPreset, PrintSheetConfig } from '../types';
 import {
@@ -132,7 +133,7 @@ export const PrintSheetView: React.FC<PrintSheetViewProps> = ({
             onClick={handleDownloadPsd}
             className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 font-semibold text-sky-300 hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Layers className="h-3.5 w-3.5" />
+            <PsdIcon className="h-4 w-4 shrink-0" />
             PSD (Individual Layers)
           </button>
           <button

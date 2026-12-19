@@ -1,18 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Camera,
   Crop,
   Download,
   Eraser,
   FlipHorizontal,
   Grid2x2,
-  KeyRound,
   Layers,
   Loader2,
   Printer,
-  RefreshCw,
   RotateCcw,
   RotateCw,
+  Settings,
   Sliders,
   Sparkles,
   Sun,
@@ -51,7 +49,6 @@ import { ApiKeyModal } from './components/ApiKeyModal';
 import { CollageMaker } from './components/CollageMaker';
 import { PassportCanvas } from './components/PassportCanvas';
 import { PrintSheetView } from './components/PrintSheetView';
-import { WebcamModal } from './components/WebcamModal';
 
 const STORAGE_KEY_API = 'passport_studio_gemini_key';
 const STORAGE_KEY_MODEL = 'passport_studio_gemini_model';
@@ -164,7 +161,6 @@ export function App() {
   }, [presetId, customMm, showGuides, printConfig]);
 
   // Modals & async statuses
-  const [isWebcamOpen, setIsWebcamOpen] = useState(false);
   const [isApiModalOpen, setIsApiModalOpen] = useState(false);
   const [bgProgress, setBgProgress] = useState<string | null>(null);
   const [geminiPrompt, setGeminiPrompt] = useState('');
@@ -604,14 +600,9 @@ export function App() {
               alt="Akash Stationery Studio logo"
               className="h-9 w-9 rounded-xl bg-zinc-800/70 object-contain p-0.5 ring-1 ring-zinc-700/70 shadow-lg shadow-cyan-500/10"
             />
-            <div>
-              <h1 className="text-sm font-bold tracking-tight text-white">
-                Akash Stationery Studio
-              </h1>
-              <p className="text-[11px] text-zinc-400">
-                Passport Photos, Collage Maker & Soft Blend Collage
-              </p>
-            </div>
+            <h1 className="text-sm font-bold tracking-tight text-white">
+              Akash Stationery Studio
+            </h1>
           </div>
 
           {/* Tool Mode Switcher */}
@@ -673,14 +664,6 @@ export function App() {
                 <Upload className="h-3.5 w-3.5" />
                 Upload Photo
               </button>
-              <button
-                type="button"
-                onClick={() => setIsWebcamOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                Camera
-              </button>
 
               {sourceImg && (
                 <>
@@ -717,53 +700,27 @@ export function App() {
             </>
           )}
 
-          {isWindowsDesktopApp() && (
-            <button
-              type="button"
-              onClick={handleUpdateClick}
-              title={updateStatus.message || `Installed v${appVersion} — click to check GitHub for updates`}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                updateStatus.state === 'downloaded'
-                  ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                  : updateStatus.state === 'up-to-date'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                    : updateStatus.state === 'error'
-                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
-                      : 'border-zinc-700 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-700'
-              }`}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  updateStatus.state === 'checking' || updateStatus.state === 'downloading'
-                    ? 'animate-spin text-sky-400'
-                    : ''
-                }`}
-              />
-              {updateStatus.state === 'checking'
-                ? 'Checking...'
-                : updateStatus.state === 'downloading'
-                  ? `Updating ${updateStatus.percent ?? 0}%`
-                  : updateStatus.state === 'downloaded'
-                    ? `Install v${updateStatus.version || ''}`
-                    : updateStatus.state === 'up-to-date'
-                      ? 'Up to Date'
-                      : updateStatus.state === 'error'
-                        ? 'Update Error'
-                        : `Update (v${appVersion})`}
-            </button>
-          )}
-
           <button
             type="button"
+            aria-label="Settings"
+            title={
+              updateStatus.state === 'downloaded'
+                ? `Update v${updateStatus.version || ''} ready — open Settings`
+                : hasApiReady
+                  ? 'Settings (Gemini Key Ready & Updates)'
+                  : 'Settings (Set Gemini Key & Updates)'
+            }
             onClick={() => setIsApiModalOpen(true)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-              hasApiReady
-                ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-            }`}
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800/80 text-zinc-200 transition hover:bg-zinc-700 hover:text-white"
           >
-            <KeyRound className="h-3.5 w-3.5" />
-            {hasApiReady ? 'Gemini Key Ready' : 'Set Gemini Key'}
+            <Settings className="h-4 w-4" />
+            {(updateStatus.state === 'downloaded' || !hasApiReady) && (
+              <span
+                className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
+                  updateStatus.state === 'downloaded' ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+            )}
           </button>
         </div>
       </header>
@@ -785,10 +742,6 @@ export function App() {
               <Upload className="h-8 w-8" />
             </div>
             <h2 className="text-xl font-bold text-white">Drop a customer photo to begin</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-              Crop to official India, US, UK, EU, or custom passport sizes, remove backgrounds
-              instantly, balance studio lighting, enhance with Gemini AI, and print multi-photo sheets.
-            </p>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
@@ -798,14 +751,6 @@ export function App() {
               >
                 <Upload className="h-4 w-4" />
                 Choose Photo
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsWebcamOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-2.5 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
-              >
-                <Camera className="h-4 w-4" />
-                Take Photo via Camera
               </button>
             </div>
 
@@ -1682,12 +1627,10 @@ export function App() {
         model={geminiModel}
         hasServerKey={hasServerKey}
         onSave={handleSaveApiSettings}
-      />
-
-      <WebcamModal
-        isOpen={isWebcamOpen}
-        onClose={() => setIsWebcamOpen(false)}
-        onCapture={(dataUrl) => loadNewPhoto(dataUrl)}
+        isWindowsDesktop={isWindowsDesktopApp()}
+        appVersion={appVersion}
+        updateStatus={updateStatus}
+        onCheckUpdates={handleUpdateClick}
       />
     </div>
   );
