@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Akash Stationery Studio — Windows Download</title>
+    <link rel="icon" type="image/png" href="./logo.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09090b;
+        --card: #121217;
+        --border: #27272a;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --accent: #6366f1;
+        --accent-hover: #4f46e5;
+        --emerald: #10b981;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+        background: radial-gradient(circle at 20% 0%, rgba(99, 102, 241, 0.16), transparent 45%),
+          radial-gradient(circle at 80% 10%, rgba(16, 185, 129, 0.1), transparent 40%), var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .container {
+        width: 100%;
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+        flex: 1;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 48px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .brand img {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: #fff;
+        padding: 4px;
+        object-fit: contain;
+      }
+      .brand h1 {
+        font-size: 1.25rem;
+        margin: 0;
+        font-weight: 700;
+      }
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .gh-link {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.875rem;
+        border: 1px solid var(--border);
+        padding: 8px 14px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.02);
+        transition: border-color 0.15s, color 0.15s;
+      }
+      .gh-link:hover {
+        border-color: #52525b;
+        color: var(--text);
+      }
+      .hero {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        padding: 36px 30px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #a5b4fc;
+        background: rgba(99, 102, 241, 0.14);
+        border: 1px solid rgba(99, 102, 241, 0.35);
+        padding: 5px 12px;
+        border-radius: 999px;
+        margin-bottom: 16px;
+      }
+      .hero h2 {
+        font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+        margin: 0 0 12px;
+        line-height: 1.2;
+      }
+      .hero .subtitle {
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.6;
+        margin: 0 0 28px;
+        max-width: 680px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 22px;
+        border-radius: 12px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        text-decoration: none;
+        transition: transform 0.12s, background 0.15s, border-color 0.15s;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
+      .btn-secondary {
+        background: #18181f;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-secondary:hover {
+        border-color: #52525b;
+      }
+      .meta {
+        margin-top: 16px;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+        margin-top: 28px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+      }
+      .card h3 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+      }
+      .card p {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+        line-height: 1.55;
+      }
+      .note {
+        margin-top: 24px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: rgba(16, 185, 129, 0.08);
+        border: 1px solid rgba(16, 185, 129, 0.25);
+        font-size: 0.86rem;
+        color: #d1fae5;
+        line-height: 1.5;
+      }
+      footer {
+        text-align: center;
+        padding: 20px;
+        font-size: 0.8rem;
+        color: #71717a;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="brand">
+          <img src="./logo.png" alt="Akash Stationery Studio" />
+          <div>
+            <h1>Akash Stationery Studio</h1>
+            <p>Offline Windows Photo Studio</p>
+          </div>
+        </div>
+        <a
+          class="gh-link"
+          href="https://github.com/Sky1337x/akash-stationery-studio/releases"
+          target="_blank"
+          rel="noopener"
+        >
+          GitHub Releases
+        </a>
+      </header>
+
+      <section class="hero">
+        <div class="badge" id="version-badge">Windows Desktop • Latest Release</div>
+        <h2>Download Akash Stationery Studio</h2>
+        <p class="subtitle">
+          Built for fast shop printing: Passport ID photos with on-device background removal &amp;
+          custom print sheets, Collage Maker &amp; Soft Blend Collage with 300 DPI layered PSD
+          exports, legacy Windows Print Pictures support, and one-click in-app updates.
+        </p>
+
+        <div class="actions">
+          <a
+            id="setup-download"
+            class="btn btn-primary"
+            href="https://github.com/Sky1337x/akash-stationery-studio/releases/latest"
+          >
+            Download Windows Installer (Setup.exe)
+          </a>
+          <a
+            id="portable-download"
+            class="btn btn-secondary"
+            href="https://github.com/Sky1337x/akash-stationery-studio/releases/latest"
+          >
+            Download Portable (.exe)
+          </a>
+        </div>
+
+        <p class="meta" id="release-meta">
+          Recommended: install using <strong>Setup.exe</strong> so you can update directly inside
+          the app whenever a new version is released.
+        </p>
+      </section>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Passport &amp; Print Sheets</h3>
+          <p>
+            Crop guides, offline AI background removal with edge refinement, Gemini AI touch-ups,
+            custom sheet sizes (3.5×5, 4×6, 5×7, A4), adjustable borders, and layered PSD export.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Collage &amp; Blend Collage</h3>
+          <p>
+            Aspect-ratio smart layouts, drag-to-swap, 8-point resize handlebars, hero frames, outer
+            glow, custom blurred backgrounds, and 300 DPI individual-layer PSD export.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Legacy Windows Print &amp; Updates</h3>
+          <p>
+            Opens the native Windows <strong>Print Pictures</strong> dialog directly from the app,
+            plus an <strong>Update</strong> button in the header that fetches releases from GitHub.
+          </p>
+        </div>
+      </div>
+
+      <div class="note">
+        <strong>Windows SmartScreen Note:</strong> If Windows shows
+        <em>"Windows protected your PC"</em> on first launch (because the executable is self-signed),
+        click <strong>More info</strong> → <strong>Run anyway</strong>.
+      </div>
+    </div>
+
+    <footer>Akash Stationery Studio • Windows 10 / 11 (x64)</footer>
+
+    <script>
+      (async function loadLatestRelease() {
+        const apiUrl =
+          'https://api.github.com/repos/Sky1337x/akash-stationery-studio/releases/latest';
+        const badge = document.getElementById('version-badge');
+        const setupBtn = document.getElementById('setup-download');
+        const portableBtn = document.getElementById('portable-download');
+        const meta = document.getElementById('release-meta');
+
+        const formatMb = (bytes) => (bytes ? (bytes / (1024 * 1024)).toFixed(1) + ' MB' : '');
+
+        try {
+          const res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
+          if (!res.ok) return;
+          const release = await res.json();
+          const tag = release.tag_name || 'Latest';
+          const date = release.published_at
+            ? new Date(release.published_at).toLocaleDateString()
+            : '';
+
+          badge.textContent = 'Windows Desktop • ' + tag + (date ? ' (' + date + ')' : '');
+
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const setupAsset = assets.find((a) => /setup.*\.exe$/i.test(a.name));
+          const portableAsset = assets.find(
+            (a) => /\.exe$/i.test(a.name) && !/setup/i.test(a.name)
+          );
+
+          if (setupAsset) {
+            setupBtn.href = setupAsset.browser_download_url;
+            setupBtn.textContent =
+              'Download Installer (' + tag + ' • ' + formatMb(setupAsset.size) + ')';
+          }
+          if (portableAsset) {
+            portableBtn.href = portableAsset.browser_download_url;
+            portableBtn.textContent =
+              'Download Portable (' + tag + ' • ' + formatMb(portableAsset.size) + ')';
+          }
+          if (setupAsset || portableAsset) {
+            meta.innerHTML =
+              'Fetched live from GitHub Releases (<strong>' +
+              tag +
+              '</strong>). Use the <strong>Installer</strong> for automatic in-app updates.';
+          }
+        } catch {
+          // Keep default releases/latest links if offline or rate-limited
+        }
+      })();
+    </script>
+  </body>
+</html>
