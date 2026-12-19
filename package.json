@@ -1,0 +1,89 @@
+{
+  "name": "akash-stationery-studio",
+  "version": "1.0.0",
+  "description": "Proprietary Passport & ID Photo Studio with client-side background removal, lighting, print sheet builder, and Gemini AI photo repair.",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c blue,magenta \"node server/index.mjs\" \"vite\"",
+    "dev:web": "vite",
+    "dev:api": "node server/index.mjs",
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "electron:start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win",
+    "release:win": "npm run build && electron-builder --win --publish always"
+  },
+  "keywords": [
+    "passport",
+    "photo",
+    "studio",
+    "gemini"
+  ],
+  "author": "Akash Stationery Studio",
+  "license": "PROPRIETARY",
+  "type": "module",
+  "build": {
+    "appId": "com.akashstationery.studio",
+    "productName": "Akash Stationery Studio",
+    "directories": {
+      "output": "release"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Sky1337x",
+        "repo": "akash-stationery-studio"
+      }
+    ],
+    "files": [
+      "dist/**/*",
+      "server/**/*",
+      "electron/**/*",
+      "build/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "@imgly/background-removal": "^1.7.0",
+    "ag-psd": "^34.2.8",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "electron-updater": "^6.8.11",
+    "express": "^5.3.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}
