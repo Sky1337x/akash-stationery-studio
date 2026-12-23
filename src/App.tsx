@@ -16,7 +16,6 @@ import {
   Sun,
   Undo2,
   Upload,
-  Wand2,
 } from 'lucide-react';
 import { removeBackground } from '@imgly/background-removal';
 import {
@@ -24,8 +23,6 @@ import {
   DEFAULT_BACKGROUND,
   DEFAULT_CROP,
   DEFAULT_LIGHTING,
-  GEMINI_MODELS,
-  GEMINI_QUICK_ACTIONS,
   LIGHTING_PRESETS,
   PAPER_SIZES,
   PASSPORT_PRESETS,
@@ -50,8 +47,6 @@ import { CollageMaker } from './components/CollageMaker';
 import { PassportCanvas } from './components/PassportCanvas';
 import { PrintSheetView } from './components/PrintSheetView';
 
-const STORAGE_KEY_API = 'passport_studio_gemini_key';
-const STORAGE_KEY_MODEL = 'passport_studio_gemini_model';
 const STORAGE_KEY_PASSPORT_PREFS = 'akash_studio_passport_prefs_v1';
 
 function loadSavedPassportPrefs() {
@@ -163,11 +158,7 @@ export function App() {
   // Modals & async statuses
   const [isApiModalOpen, setIsApiModalOpen] = useState(false);
   const [bgProgress, setBgProgress] = useState<string | null>(null);
-  const [geminiPrompt, setGeminiPrompt] = useState('');
-  const [geminiLoading, setGeminiLoading] = useState(false);
-  const [geminiNote, setGeminiNote] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [hasServerKey, setHasServerKey] = useState(false);
   const [appVersion, setAppVersion] = useState<string>('1.0.0');
   const [updateStatus, setUpdateStatus] = useState<AppUpdateStatusPayload>({ state: 'idle' });
 
@@ -204,26 +195,6 @@ export function App() {
     setUpdateStatus({ state: 'checking', message: 'Checking GitHub...' });
     await desktop.checkForUpdates?.();
   };
-
-  const [apiKey, setApiKey] = useState<string>(() => localStorage.getItem(STORAGE_KEY_API) || '');
-  const [geminiModel, setGeminiModel] = useState<string>(
-    () => localStorage.getItem(STORAGE_KEY_MODEL) || GEMINI_MODELS[0].id
-  );
-
-  // Check backend health / server key availability
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.hasServerApiKey) setHasServerKey(true);
-        if (data?.defaultModel && !localStorage.getItem(STORAGE_KEY_MODEL)) {
-          setGeminiModel(data.defaultModel);
-        }
-      })
-      .catch(() => {
-        // Ignore if running standalone frontend
-      });
-  }, []);
 
   // Load source HTMLImageElement when URL changes
   useEffect(() => {
@@ -418,7 +389,6 @@ export function App() {
 
   const loadNewPhoto = (src: string) => {
     setStatusError(null);
-    setGeminiNote(null);
     setHistory([]);
     setOriginalSrc(src);
     setRawCutoutSrc(null);
@@ -522,73 +492,6 @@ export function App() {
     }
   };
 
-  const handleRunGeminiFix = async (promptToRun: string) => {
-    if (!sourceImg) return;
-    if (!promptToRun.trim()) {
-      setStatusError('Enter an editing instruction for Gemini first.');
-      return;
-    }
-    if (!apiKey && !hasServerKey) {
-      setIsApiModalOpen(true);
-      return;
-    }
-
-    setStatusError(null);
-    setGeminiNote(null);
-    setGeminiLoading(true);
-
-    try {
-      // Send the current cropped & lit photo (or high-res composite) to Gemini
-      const currentDataUrl = renderCurrentPassportDataUrl('image/png');
-      if (!currentDataUrl) throw new Error('Unable to export current frame.');
-
-      const res = await fetch('/api/gemini-edit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: currentDataUrl,
-          mimeType: 'image/png',
-          prompt: promptToRun,
-          model: geminiModel,
-          apiKey: apiKey || undefined,
-        }),
-      });
-
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload?.error || 'Gemini photo fix failed.');
-      }
-
-      pushHistory('Gemini AI Fix');
-      // Since we sent the already-framed passport canvas, reset crop/lighting to neutral on the returned frame
-      setOriginalSrc(payload.imageDataUrl);
-      setRawCutoutSrc(null);
-      setCutoutSrc(null);
-      setCrop(DEFAULT_CROP);
-      setBackground(DEFAULT_BACKGROUND);
-      setLighting(DEFAULT_LIGHTING);
-      setGeminiNote(payload.note || `Edited with ${payload.modelUsed}`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Gemini request failed.';
-      setStatusError(msg);
-    } finally {
-      setGeminiLoading(false);
-    }
-  };
-
-  const handleSaveApiSettings = (newKey: string, newModel: string) => {
-    setApiKey(newKey);
-    setGeminiModel(newModel);
-    if (newKey) {
-      localStorage.setItem(STORAGE_KEY_API, newKey);
-    } else {
-      localStorage.removeItem(STORAGE_KEY_API);
-    }
-    localStorage.setItem(STORAGE_KEY_MODEL, newModel);
-  };
-
-  const hasApiReady = Boolean(apiKey || hasServerKey);
-
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
       {/* Top Header */}
@@ -610,10 +513,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setAppMode('passport')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 appMode === 'passport'
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30 ring-1 ring-indigo-400/40'
+                  : 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100'
               }`}
             >
               <Crop className="h-3.5 w-3.5" />
@@ -622,10 +525,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setAppMode('collage')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 appMode === 'collage'
-                  ? 'bg-indigo-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30 ring-1 ring-indigo-400/40'
+                  : 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100'
               }`}
             >
               <Grid2x2 className="h-3.5 w-3.5" />
@@ -634,10 +537,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setAppMode('blend')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
                 appMode === 'blend'
-                  ? 'bg-pink-600 text-white shadow'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-pink-600 text-white shadow-md shadow-pink-500/30 ring-1 ring-pink-400/40'
+                  : 'text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
@@ -706,20 +609,14 @@ export function App() {
             title={
               updateStatus.state === 'downloaded'
                 ? `Update v${updateStatus.version || ''} ready — open Settings`
-                : hasApiReady
-                  ? 'Settings (Gemini Key Ready & Updates)'
-                  : 'Settings (Set Gemini Key & Updates)'
+                : 'Settings & Updates'
             }
             onClick={() => setIsApiModalOpen(true)}
             className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800/80 text-zinc-200 transition hover:bg-zinc-700 hover:text-white"
           >
             <Settings className="h-4 w-4" />
-            {(updateStatus.state === 'downloaded' || !hasApiReady) && (
-              <span
-                className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
-                  updateStatus.state === 'downloaded' ? 'bg-emerald-400' : 'bg-amber-400'
-                }`}
-              />
+            {updateStatus.state === 'downloaded' && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
             )}
           </button>
         </div>
@@ -771,9 +668,9 @@ export function App() {
                 <div className="text-zinc-500">Shadows, warmth & sharp</div>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-                <Sparkles className="mb-1.5 h-4 w-4 text-violet-400" />
-                <div className="font-semibold text-zinc-200">Gemini AI Fix</div>
-                <div className="text-zinc-500">Retouch, suit & lighting</div>
+                <Printer className="mb-1.5 h-4 w-4 text-sky-400" />
+                <div className="font-semibold text-zinc-200">Print Sheet</div>
+                <div className="text-zinc-500">300 DPI JPG, PNG &amp; PSD</div>
               </div>
             </div>
           </div>
@@ -787,7 +684,6 @@ export function App() {
                 { id: 'crop', label: 'Crop', icon: Crop },
                 { id: 'background', label: 'Backdrop', icon: Layers },
                 { id: 'lighting', label: 'Lighting', icon: Sliders },
-                { id: 'gemini', label: 'Gemini AI', icon: Sparkles },
                 { id: 'print', label: 'Print Sheet', icon: Printer },
               ] as const
             ).map((tab) => {
@@ -798,13 +694,13 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-1 flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition lg:flex-none lg:py-4 ${
+                  className={`flex flex-1 flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition-all duration-200 lg:flex-none lg:py-4 ${
                     active
-                      ? 'border-b-2 border-indigo-500 bg-indigo-500/10 text-indigo-300 lg:border-b-0 lg:border-l-2'
-                      : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
+                      ? 'border-b-2 border-indigo-500 bg-indigo-500/15 text-indigo-200 shadow-inner lg:border-b-0 lg:border-l-2'
+                      : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className={`h-4 w-4 ${active ? 'studio-tab-pop text-indigo-300' : ''}`} />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -840,19 +736,18 @@ export function App() {
               />
             )}
 
-            {/* Loading Overlay for BG removal or Gemini */}
-            {(bgProgress || geminiLoading) && (
+            {/* Loading Overlay for BG removal */}
+            {bgProgress && (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-zinc-950/75 backdrop-blur-sm">
                 <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
-                <p className="text-sm font-medium text-zinc-100">
-                  {geminiLoading ? 'Gemini AI is enhancing the photo...' : bgProgress}
-                </p>
+                <p className="text-sm font-medium text-zinc-100">{bgProgress}</p>
               </div>
             )}
           </section>
 
           {/* Right Inspector Panel */}
           <aside className="w-full shrink-0 overflow-y-auto border-t border-zinc-800 bg-zinc-900/70 p-5 lg:w-88 lg:border-t-0 lg:border-l">
+            <div key={activeTab} className="studio-panel-in">
             {activeTab === 'crop' && (
               <div className="space-y-5">
                 <div>
@@ -1224,86 +1119,6 @@ export function App() {
               </div>
             )}
 
-            {activeTab === 'gemini' && (
-              <div className="space-y-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
-                      Gemini AI Photo Fix
-                    </h3>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">Model: {geminiModel}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsApiModalOpen(true)}
-                    className="rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700"
-                  >
-                    API Settings
-                  </button>
-                </div>
-
-                {!hasApiReady && (
-                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                    Add your Gemini API key in{' '}
-                    <button
-                      type="button"
-                      onClick={() => setIsApiModalOpen(true)}
-                      className="font-semibold underline"
-                    >
-                      API Settings
-                    </button>{' '}
-                    to run AI edits.
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-zinc-300">One-Click Shop Repairs</div>
-                  {GEMINI_QUICK_ACTIONS.map((action) => (
-                    <button
-                      key={action.id}
-                      type="button"
-                      disabled={geminiLoading}
-                      onClick={() => handleRunGeminiFix(action.prompt)}
-                      className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-left transition hover:border-indigo-500/50 hover:bg-indigo-500/10 disabled:opacity-50"
-                    >
-                      <div className="flex items-center justify-between text-xs font-semibold text-zinc-100">
-                        <span>{action.label}</span>
-                        <Wand2 className="h-3.5 w-3.5 text-indigo-400" />
-                      </div>
-                      <p className="mt-1 text-[11px] text-zinc-400">{action.description}</p>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-2 border-t border-zinc-800 pt-4">
-                  <label className="block text-xs font-medium text-zinc-300">
-                    Custom Gemini Instruction
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={geminiPrompt}
-                    onChange={(e) => setGeminiPrompt(e.target.value)}
-                    placeholder="e.g. Remove glasses glare, brighten face shadows, keep white studio background..."
-                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={geminiLoading || !geminiPrompt.trim()}
-                    onClick={() => handleRunGeminiFix(geminiPrompt)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 py-2.5 text-xs font-semibold text-white hover:from-indigo-500 hover:to-violet-500 disabled:opacity-45"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    Apply Gemini Edit
-                  </button>
-                  {geminiNote && (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-300">
-                      {geminiNote}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
             {activeTab === 'print' && (
               <div className="space-y-5">
                 <div>
@@ -1616,6 +1431,7 @@ export function App() {
                 </div>
               </div>
             )}
+            </div>
           </aside>
         </div>
       )}
@@ -1623,10 +1439,6 @@ export function App() {
       <ApiKeyModal
         isOpen={isApiModalOpen}
         onClose={() => setIsApiModalOpen(false)}
-        apiKey={apiKey}
-        model={geminiModel}
-        hasServerKey={hasServerKey}
-        onSave={handleSaveApiSettings}
         isWindowsDesktop={isWindowsDesktopApp()}
         appVersion={appVersion}
         updateStatus={updateStatus}

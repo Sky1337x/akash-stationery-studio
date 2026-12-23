@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import updaterPkg from 'electron-updater';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -301,6 +301,163 @@ ipcMain.handle('install-app-update', () => {
   setImmediate(() => autoUpdater.quitAndInstall());
   return { ok: true };
 });
+
+// Persistent custom assets folders inside Windows %APPDATA%\Akash Stationery Studio
+function getAssetDir(folderName) {
+  const dir = path.join(app.getPath('userData'), folderName);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
+function getAssetManifestPath(dir) {
+  return path.join(dir, 'manifest.json');
+}
+
+function readAssetManifest(dir) {
+  const manifestPath = getAssetManifestPath(dir);
+  if (!fs.existsSync(manifestPath)) return [];
+  try {
+    const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeAssetManifest(dir, entries) {
+  fs.writeFileSync(getAssetManifestPath(dir), JSON.stringify(entries, null, 2), 'utf8');
+}
+
+const MIME_TO_EXT = {
+  'image/png': 'png',
+  'image/svg+xml': 'svg',
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/gif': 'gif',
+};
+
+const EXT_TO_MIME = {
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+};
+
+function registerAssetIpc(channelPrefix, folderName, idPrefix, fallbackName) {
+  ipcMain.handle(`${channelPrefix}:list`, () => {
+    try {
+      const dir = getAssetDir(folderName);
+      const entries = readAssetManifest(dir);
+      const results = [];
+      for (const entry of entries) {
+        if (!entry || typeof entry.fileName !== 'string') continue;
+        const safeName = path.basename(entry.fileName);
+        const filePath = path.join(dir, safeName);
+        if (!fs.existsSync(filePath)) continue;
+        const ext = path.extname(safeName).toLowerCase();
+        const mimeType = entry.mimeType || EXT_TO_MIME[ext] || 'image/png';
+        const base64 = fs.readFileSync(filePath).toString('base64');
+        results.push({
+          id: String(entry.id || safeName),
+          name: String(entry.name || fallbackName),
+          mimeType,
+          dataUrl: `data:${mimeType};base64,${base64}`,
+        });
+      }
+      return results;
+    } catch {
+      return [];
+    }
+  });
+
+  ipcMain.handle(`${channelPrefix}:save`, (_event, payload) => {
+    try {
+      const dataUrl = typeof payload?.dataUrl === 'string' ? payload.dataUrl : '';
+      const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) {
+        return { ok: false, error: 'Unsupported image format.' };
+      }
+      const mimeType = match[1].toLowerCase();
+      const ext = MIME_TO_EXT[mimeType];
+      if (!ext) {
+        return { ok: false, error: 'Unsupported image file type.' };
+      }
+
+      const dir = getAssetDir(folderName);
+      const id = `${idPrefix}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const fileName = `${id}.${ext}`;
+      const filePath = path.join(dir, fileName);
+      fs.writeFileSync(filePath, Buffer.from(match[2], 'base64'));
+
+      const rawName = typeof payload?.name === 'string' ? payload.name.trim() : fallbackName;
+      const name = rawName.slice(0, 40) || fallbackName;
+      const manifest = readAssetManifest(dir);
+      manifest.push({ id, name, fileName, mimeType, createdAt: Date.now() });
+      writeAssetManifest(dir, manifest);
+
+      return {
+        ok: true,
+        item: {
+          id,
+          name,
+          mimeType,
+          dataUrl: `data:${mimeType};base64,${match[2]}`,
+        },
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : `Failed to save ${fallbackName.toLowerCase()}.`,
+      };
+    }
+  });
+
+  ipcMain.handle(`${channelPrefix}:delete`, (_event, id) => {
+    try {
+      const targetId = String(id || '');
+      if (!targetId) return { ok: false };
+      const dir = getAssetDir(folderName);
+      const manifest = readAssetManifest(dir);
+      const keep = [];
+      for (const entry of manifest) {
+        if (String(entry.id) === targetId) {
+          const safeName = path.basename(String(entry.fileName || ''));
+          const filePath = path.join(dir, safeName);
+          if (safeName && fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } else {
+          keep.push(entry);
+        }
+      }
+      writeAssetManifest(dir, keep);
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle(`${channelPrefix}:open-folder`, async () => {
+    try {
+      const dir = getAssetDir(folderName);
+      await shell.openPath(dir);
+      return { ok: true, path: dir };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to open folder.',
+      };
+    }
+  });
+}
+
+registerAssetIpc('stickers', 'custom-stickers', 'stk', 'Sticker');
+registerAssetIpc('backgrounds', 'custom-backgrounds', 'bg', 'Background');
 
 app.whenReady().then(createWindow);
 

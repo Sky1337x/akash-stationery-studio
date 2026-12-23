@@ -4,6 +4,103 @@
   body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
+
+  button:not(:disabled) {
+    transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes studio-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes studio-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes studio-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-tab-pop {
+  0% {
+    transform: scale(0.84);
+  }
+  65% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes studio-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.studio-panel-in {
+  animation: studio-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-modal-in {
+  animation: studio-modal-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.studio-backdrop-in {
+  animation: studio-backdrop-in 180ms ease-out both;
+}
+
+.studio-tab-pop {
+  animation: studio-tab-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-chip-in {
+  animation: studio-chip-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-panel-in,
+  .studio-modal-in,
+  .studio-backdrop-in,
+  .studio-tab-pop,
+  .studio-chip-in {
+    animation: none !important;
+  }
+  button:not(:disabled):active {
+    transform: none !important;
+  }
 }
 
 .checkerboard-bg {
@@ -36,11 +133,19 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   background: #818cf8;
   border: 2px solid #eef2ff;
   cursor: pointer;
-  transition: transform 0.1s ease;
+  box-shadow: 0 0 0 0 rgba(129, 140, 248, 0.4);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.22);
+  background: #a5b4fc;
+  box-shadow: 0 0 0 5px rgba(129, 140, 248, 0.22);
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb:active {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 7px rgba(129, 140, 248, 0.3);
 }
 
 @media print {

@@ -1,7 +1,6 @@
 import type {
   BackgroundSettings,
   CropTransform,
-  GeminiQuickAction,
   LightingSettings,
   PaperSize,
   PassportPreset,
@@ -176,49 +175,5 @@ export const LIGHTING_PRESETS: Array<{ id: string; label: string; values: Lighti
       sharpness: 32,
       soften: 0,
     },
-  },
-];
-
-export const GEMINI_MODELS = [
-  { id: 'gemini-3.1-flash-lite-image', label: 'Gemini 3.1 Flash Lite Image (Fast)' },
-  { id: 'gemini-nano-banana-2.1', label: 'Nano Banana 2.1 (Balanced Edit)' },
-  { id: 'gemini-nano-banana-3', label: 'Nano Banana 3 (High Quality)' },
-];
-
-export const GEMINI_QUICK_ACTIONS: GeminiQuickAction[] = [
-  {
-    id: 'even-lighting',
-    label: 'Fix Shadows & Studio Lighting',
-    description: 'Removes harsh face/neck shadows and balances studio illumination.',
-    prompt:
-      'Balance the lighting on this portrait to look like soft, even professional passport studio lighting. Remove harsh shadows under the eyes, nose, and chin, and fix uneven exposure while keeping natural skin texture and exact facial identity.',
-  },
-  {
-    id: 'retouch',
-    label: 'Clean Blemishes & Flyaways',
-    description: 'Subtle skin cleanup, reduce shine, and tidy stray hair.',
-    prompt:
-      'Perform a natural, subtle passport-photo retouch: gently reduce temporary blemishes, oil shine, and stray flyaway hairs around the head, while keeping natural pores, moles, and exact facial features unchanged.',
-  },
-  {
-    id: 'white-bg',
-    label: 'Studio White Backdrop',
-    description: 'Replaces cluttered background cleanly with even studio white.',
-    prompt:
-      'Replace the entire background with a clean, uniform, shadow-free pure white (#FFFFFF) passport studio background. Keep hair edges, ears, and shoulders crisp and natural without altering the person.',
-  },
-  {
-    id: 'formal-attire',
-    label: 'Formal Blazer / Collar',
-    description: 'Upgrades casual top into neat dark formal attire.',
-    prompt:
-      'Replace the person’s clothing below the neck with a neat, tailored dark navy or charcoal formal blazer and crisp white collared shirt suitable for an official passport photo. Keep the face, neck, hair, and pose completely unchanged.',
-  },
-  {
-    id: 'sharpen-restore',
-    label: 'Enhance & Deblur',
-    description: 'Improves focus, clarity, and detail on soft or low-res photos.',
-    prompt:
-      'Enhance clarity, sharpness, and fine detail on this portrait to make it crisp and high-resolution for a 300 DPI passport print, without over-smoothing or changing facial likeness.',
   },
 ];

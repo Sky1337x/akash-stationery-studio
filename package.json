@@ -1,7 +1,7 @@
 {
   "name": "akash-stationery-studio",
-  "version": "1.0.1",
-  "description": "Proprietary Passport & ID Photo Studio with client-side background removal, lighting, print sheet builder, and Gemini AI photo repair.",
+  "version": "1.0.2",
+  "description": "Offline-capable Passport, Collage & Blend Photo Studio with client-side background removal, lighting, typography, decorations, and 300 DPI print sheet / PSD exports.",
   "main": "electron/main.mjs",
   "scripts": {
     "dev": "concurrently -n API,WEB -c blue,magenta \"node server/index.mjs\" \"vite\"",
@@ -17,8 +17,7 @@
   "keywords": [
     "passport",
     "photo",
-    "studio",
-    "gemini"
+    "studio"
   ],
   "author": "Akash Stationery Studio",
   "license": "PROPRIETARY",
@@ -61,7 +60,6 @@
     }
   },
   "dependencies": {
-    "@google/genai": "^3.11.1",
     "@imgly/background-removal": "^1.7.0",
     "ag-psd": "^34.2.8",
     "cors": "^2.8.6",

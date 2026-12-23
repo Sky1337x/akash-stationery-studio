@@ -2,9 +2,11 @@ import { writePsd } from 'ag-psd';
 import type {
   CollageCell,
   CollageConfig,
+  CollageDecorationLayer,
   CollageLayoutStyle,
   CollagePinnedFocal,
   CollageSlotRect,
+  CollageTextLayer,
   CollageUnit,
 } from '../types';
 import { mmToPx } from './imageProcessing';
@@ -967,7 +969,14 @@ function drawCollageForegroundLayer(
     softMode && heroMode !== 'off'
       ? (config.heroIndex ?? (config.pinnedFocal ? config.pinnedFocal.index : -1))
       : -1;
-  const topSlotIdx = activeHeroIdx >= 0 ? activeHeroIdx : config.pinnedFocal ? config.pinnedFocal.index : -1;
+  const topSlotIdx =
+    activeHeroIdx >= 0
+      ? activeHeroIdx
+      : config.layoutLocked && config.lockedTopIndex != null && config.lockedTopIndex >= 0
+        ? config.lockedTopIndex
+        : config.pinnedFocal
+          ? config.pinnedFocal.index
+          : -1;
 
   // Draw hero/pinned slot last so it sits cleanly on top of neighbors
   const orderedSlots =
@@ -1036,13 +1045,285 @@ function drawCollageForegroundLayer(
   }
 }
 
+export const CURATED_STUDIO_FONTS: Array<{ group: string; fonts: string[] }> = [
+  {
+    group: 'Script & Wedding',
+    fonts: [
+      'Segoe Script',
+      'Brush Script MT',
+      'Gabriola',
+      'Lucida Handwriting',
+      'Monotype Corsiva',
+      'Mistral',
+      'Ink Free',
+    ],
+  },
+  {
+    group: 'Classic Serif',
+    fonts: [
+      'Georgia',
+      'Palatino Linotype',
+      'Garamond',
+      'Times New Roman',
+      'Constantia',
+      'Cambria',
+    ],
+  },
+  {
+    group: 'Modern Sans',
+    fonts: [
+      'Segoe UI',
+      'Century Gothic',
+      'Trebuchet MS',
+      'Calibri',
+      'Arial',
+      'Verdana',
+      'Impact',
+    ],
+  },
+  {
+    group: 'Display & Mono',
+    fonts: ['Copperplate Gothic Bold', 'Agency FB', 'Comic Sans MS', 'Consolas', 'Courier New'],
+  },
+];
+
+let measureCanvasCache: HTMLCanvasElement | null = null;
+
+function getMeasureCtx(): CanvasRenderingContext2D | null {
+  if (typeof document === 'undefined') return null;
+  if (!measureCanvasCache) measureCanvasCache = document.createElement('canvas');
+  return measureCanvasCache.getContext('2d');
+}
+
+function buildCanvasFont(layer: CollageTextLayer, fontPx: number): string {
+  const style = layer.italic ? 'italic' : 'normal';
+  const weight = layer.bold ? '700' : '400';
+  const escapedFamily = layer.fontFamily.includes(' ')
+    ? `"${layer.fontFamily.replace(/"/g, '')}"`
+    : layer.fontFamily;
+  return `${style} ${weight} ${Math.max(1, fontPx)}px ${escapedFamily}, sans-serif`;
+}
+
+function applyLetterSpacing(
+  ctx: CanvasRenderingContext2D,
+  spacingPx: number
+) {
+  if ('letterSpacing' in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+      `${spacingPx.toFixed(2)}px`;
+  }
+}
+
+export function measureTextLayerPx(
+  ctx: CanvasRenderingContext2D,
+  layer: CollageTextLayer,
+  dpi: number
+): { width: number; height: number; lineHeight: number; lines: string[]; fontPx: number; padPx: number } {
+  const fontPx = Math.max(4, mmToPx(layer.fontSizeMm, dpi));
+  const lineHeight = fontPx * 1.24;
+  const lines = (layer.text || ' ').split('\n');
+  const padPx = layer.bgOpacity > 0 ? mmToPx(layer.bgPaddingMm, dpi) : 0;
+
+  ctx.save();
+  ctx.font = buildCanvasFont(layer, fontPx);
+  applyLetterSpacing(ctx, layer.letterSpacing * fontPx);
+  let maxW = fontPx * 0.6;
+  for (const line of lines) {
+    const m = ctx.measureText(line || ' ');
+    if (m.width > maxW) maxW = m.width;
+  }
+  ctx.restore();
+
+  return {
+    width: maxW + padPx * 2,
+    height: lines.length * lineHeight + padPx * 2,
+    lineHeight,
+    lines,
+    fontPx,
+    padPx,
+  };
+}
+
+export function getTextLayerNormalizedSize(
+  layer: CollageTextLayer,
+  frameWmm: number,
+  frameHmm: number
+): { w: number; h: number } {
+  const ctx = getMeasureCtx();
+  const refDpi = 96;
+  if (!ctx) {
+    const lines = (layer.text || ' ').split('\n');
+    const approxH = (lines.length * layer.fontSizeMm * 1.25 + (layer.bgOpacity > 0 ? layer.bgPaddingMm * 2 : 0)) / Math.max(10, frameHmm);
+    const maxLen = Math.max(3, ...lines.map((l) => l.length));
+    const approxW = (maxLen * layer.fontSizeMm * 0.62 + (layer.bgOpacity > 0 ? layer.bgPaddingMm * 2 : 0)) / Math.max(10, frameWmm);
+    return { w: Math.min(0.95, Math.max(0.06, approxW)), h: Math.min(0.9, Math.max(0.04, approxH)) };
+  }
+  const metrics = measureTextLayerPx(ctx, layer, refDpi);
+  const framePxW = Math.max(1, mmToPx(frameWmm, refDpi));
+  const framePxH = Math.max(1, mmToPx(frameHmm, refDpi));
+  return {
+    w: Math.max(0.06, metrics.width / framePxW),
+    h: Math.max(0.04, metrics.height / framePxH),
+  };
+}
+
+export function drawCollageTextLayer(
+  ctx: CanvasRenderingContext2D,
+  layer: CollageTextLayer,
+  canvasW: number,
+  canvasH: number,
+  dpi: number
+) {
+  if (!layer.text || !layer.text.trim()) return;
+  const { width, height, lineHeight, lines, fontPx, padPx } = measureTextLayerPx(ctx, layer, dpi);
+  const cx = layer.x * canvasW;
+  const cy = layer.y * canvasH;
+  const strokePx = layer.strokeWidthMm > 0 ? mmToPx(layer.strokeWidthMm, dpi) : 0;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.05, Math.min(1, layer.opacity ?? 1));
+  ctx.translate(cx, cy);
+  if (layer.rotation) {
+    ctx.rotate((layer.rotation * Math.PI) / 180);
+  }
+
+  // Optional rounded background pill
+  if (layer.bgOpacity > 0) {
+    const r = Math.min(height * 0.35, Math.max(4, mmToPx(2.5, dpi)));
+    const bx = -width / 2;
+    const by = -height / 2;
+    ctx.save();
+    ctx.globalAlpha *= Math.max(0, Math.min(1, layer.bgOpacity));
+    ctx.fillStyle = layer.bgColor || '#000000';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, width, height, r);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.font = buildCanvasFont(layer, fontPx);
+  applyLetterSpacing(ctx, layer.letterSpacing * fontPx);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = layer.align || 'center';
+
+  const textAnchorX =
+    layer.align === 'left'
+      ? -width / 2 + padPx
+      : layer.align === 'right'
+        ? width / 2 - padPx
+        : 0;
+  const totalTextH = lines.length * lineHeight;
+  const startY = -totalTextH / 2 + lineHeight / 2;
+
+  if (layer.shadowEnabled && layer.shadowBlurMm > 0) {
+    ctx.shadowColor = layer.shadowColor || 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = mmToPx(layer.shadowBlurMm, dpi);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.max(1, mmToPx(layer.shadowBlurMm * 0.2, dpi));
+  }
+
+  // Draw stroke outline behind fill so glyph stays crisp
+  if (strokePx > 0) {
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = layer.strokeColor || '#000000';
+    ctx.lineWidth = strokePx * 2;
+    for (let i = 0; i < lines.length; i++) {
+      ctx.strokeText(lines[i], textAnchorX, startY + i * lineHeight);
+    }
+    // Disable shadow on fill when stroke already cast it
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+  }
+
+  ctx.fillStyle = layer.color || '#FFFFFF';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], textAnchorX, startY + i * lineHeight);
+  }
+
+  ctx.restore();
+}
+
+export function drawCollageDecorationLayer(
+  ctx: CanvasRenderingContext2D,
+  deco: CollageDecorationLayer,
+  loadedImages: Record<string, HTMLImageElement>,
+  canvasW: number,
+  canvasH: number,
+  dpi: number
+) {
+  const cx = deco.x * canvasW;
+  const cy = deco.y * canvasH;
+  const sizePx = Math.max(8, mmToPx(deco.sizeMm, dpi));
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.05, Math.min(1, deco.opacity ?? 1));
+  ctx.translate(cx, cy);
+  if (deco.rotation) ctx.rotate((deco.rotation * Math.PI) / 180);
+  if (deco.flipH) ctx.scale(-1, 1);
+
+  if (deco.shadowEnabled && deco.shadowBlurMm > 0) {
+    ctx.shadowColor = deco.shadowColor || 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = mmToPx(deco.shadowBlurMm, dpi);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.max(1, mmToPx(deco.shadowBlurMm * 0.2, dpi));
+  }
+
+  if (deco.kind === 'emoji') {
+    ctx.font = `${sizePx}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(deco.content, 0, 0);
+  } else {
+    const img = loadedImages[deco.content];
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const aspect = img.naturalWidth / img.naturalHeight;
+      let drawW = sizePx;
+      let drawH = sizePx;
+      if (aspect >= 1) {
+        drawH = sizePx / aspect;
+      } else {
+        drawW = sizePx * aspect;
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    }
+  }
+
+  ctx.restore();
+}
+
+export function getDecorationNormalizedSize(
+  deco: CollageDecorationLayer,
+  loadedImages: Record<string, HTMLImageElement>,
+  frameWmm: number,
+  frameHmm: number
+): { w: number; h: number } {
+  let wMm = deco.sizeMm;
+  let hMm = deco.sizeMm;
+  if (deco.kind !== 'emoji') {
+    const img = loadedImages[deco.content];
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const aspect = img.naturalWidth / img.naturalHeight;
+      if (aspect >= 1) hMm = deco.sizeMm / aspect;
+      else wMm = deco.sizeMm * aspect;
+    }
+  }
+  return {
+    w: Math.max(0.05, wMm / Math.max(10, frameWmm)),
+    h: Math.max(0.05, hMm / Math.max(10, frameHmm)),
+  };
+}
+
 export function renderCollageToCanvas(
   canvas: HTMLCanvasElement,
   slots: CollageSlotRect[],
   cells: CollageCell[],
   loadedImages: Record<string, HTMLImageElement>,
   config: CollageConfig,
-  dpi = 300
+  dpi = 300,
+  textLayers: CollageTextLayer[] = [],
+  decorations: CollageDecorationLayer[] = []
 ) {
   const frameWmm = toMm(config.frameWidth, config.unit);
   const frameHmm = toMm(config.frameHeight, config.unit);
@@ -1068,11 +1349,19 @@ export function renderCollageToCanvas(
     config,
     dpi
   );
+
+  for (const deco of decorations) {
+    drawCollageDecorationLayer(ctx, deco, loadedImages, canvasW, canvasH, dpi);
+  }
+
+  for (const layer of textLayers) {
+    drawCollageTextLayer(ctx, layer, canvasW, canvasH, dpi);
+  }
 }
 
 /**
  * Exports a Photoshop (.psd) file at 300 DPI with individual layers:
- * "Background" + each individual photo on its own editable layer (+ optional "Edge Vignette").
+ * "Background" + each individual photo on its own editable layer (+ optional "Edge Vignette" + decorations + text layers).
  */
 export function exportCollageToPsdBlob(
   slots: CollageSlotRect[],
@@ -1080,7 +1369,9 @@ export function exportCollageToPsdBlob(
   loadedImages: Record<string, HTMLImageElement>,
   config: CollageConfig,
   dpi = 300,
-  individualLayers = true
+  individualLayers = true,
+  textLayers: CollageTextLayer[] = [],
+  decorations: CollageDecorationLayer[] = []
 ): Blob {
   const frameWmm = toMm(config.frameWidth, config.unit);
   const frameHmm = toMm(config.frameHeight, config.unit);
@@ -1142,7 +1433,14 @@ export function exportCollageToPsdBlob(
       softMode && heroMode !== 'off'
         ? (config.heroIndex ?? (config.pinnedFocal ? config.pinnedFocal.index : -1))
         : -1;
-    const topSlotIdx = activeHeroIdx >= 0 ? activeHeroIdx : config.pinnedFocal ? config.pinnedFocal.index : -1;
+    const topSlotIdx =
+      activeHeroIdx >= 0
+        ? activeHeroIdx
+        : config.layoutLocked && config.lockedTopIndex != null && config.lockedTopIndex >= 0
+          ? config.lockedTopIndex
+          : config.pinnedFocal
+            ? config.pinnedFocal.index
+            : -1;
 
     const orderedSlots =
       topSlotIdx >= 0
@@ -1269,6 +1567,40 @@ export function exportCollageToPsdBlob(
 
     if (softMode && activeHeroIdx < 0) {
       addVignetteLayer();
+    }
+
+    for (let di = 0; di < decorations.length; di++) {
+      const deco = decorations[di];
+      const dCanvas = document.createElement('canvas');
+      dCanvas.width = canvasW;
+      dCanvas.height = canvasH;
+      const dCtx = dCanvas.getContext('2d');
+      if (dCtx) {
+        drawCollageDecorationLayer(dCtx, deco, loadedImages, canvasW, canvasH, dpi);
+        compCtx?.drawImage(dCanvas, 0, 0);
+        children.push({
+          name: `Decor: ${deco.name || di + 1}`,
+          canvas: dCanvas,
+        });
+      }
+    }
+
+    for (let ti = 0; ti < textLayers.length; ti++) {
+      const tLayer = textLayers[ti];
+      if (!tLayer.text || !tLayer.text.trim()) continue;
+      const tCanvas = document.createElement('canvas');
+      tCanvas.width = canvasW;
+      tCanvas.height = canvasH;
+      const tCtx = tCanvas.getContext('2d');
+      if (tCtx) {
+        drawCollageTextLayer(tCtx, tLayer, canvasW, canvasH, dpi);
+        compCtx?.drawImage(tCanvas, 0, 0);
+        const labelSnippet = tLayer.text.replace(/\s+/g, ' ').trim().slice(0, 20);
+        children.push({
+          name: `Text: ${labelSnippet || ti + 1}`,
+          canvas: tCanvas,
+        });
+      }
     }
   }
 

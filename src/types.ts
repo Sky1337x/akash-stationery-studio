@@ -1,4 +1,4 @@
-export type EditorTab = 'crop' | 'background' | 'lighting' | 'gemini' | 'print';
+export type EditorTab = 'crop' | 'background' | 'lighting' | 'print';
 
 export interface PassportPreset {
   id: string;
@@ -82,13 +82,6 @@ export interface HistorySnapshot {
   lighting: LightingSettings;
 }
 
-export interface GeminiQuickAction {
-  id: string;
-  label: string;
-  description: string;
-  prompt: string;
-}
-
 export type AppMode = 'passport' | 'collage' | 'blend';
 
 export type CollageUnit = 'in' | 'cm' | 'mm';
@@ -102,9 +95,18 @@ export type CollageLayoutStyle =
   | 'hero-left'
   | 'hero-top';
 
+export interface CollageCropRect {
+  x: number; // 0..1 relative to original image width
+  y: number; // 0..1 relative to original image height
+  w: number; // 0..1 relative to original image width
+  h: number; // 0..1 relative to original image height
+}
+
 export interface CollageCell {
   id: string;
   imageSrc: string | null;
+  originalImageSrc?: string | null;
+  cropRect?: CollageCropRect | null;
   zoom: number;
   offsetX: number; // fraction of cell width (-1..1)
   offsetY: number; // fraction of cell height (-1..1)
@@ -119,6 +121,46 @@ export interface CollageSlotRect {
   yMm: number;
   wMm: number;
   hMm: number;
+}
+
+export interface CollageTextLayer {
+  id: string;
+  text: string;
+  x: number; // 0..1 normalized center X on frame
+  y: number; // 0..1 normalized center Y on frame
+  fontFamily: string;
+  fontSizeMm: number; // physical height in mm so preview & 300 DPI export match
+  color: string;
+  strokeColor: string;
+  strokeWidthMm: number;
+  bgColor: string;
+  bgOpacity: number; // 0..1
+  bgPaddingMm: number;
+  bold: boolean;
+  italic: boolean;
+  align: 'left' | 'center' | 'right';
+  rotation: number; // degrees (-180..180)
+  opacity: number; // 0.1..1
+  letterSpacing: number; // em fraction (-0.05..0.5)
+  shadowEnabled: boolean;
+  shadowColor: string;
+  shadowBlurMm: number;
+}
+
+export interface CollageDecorationLayer {
+  id: string;
+  kind: 'emoji' | 'clipart' | 'image';
+  name: string;
+  content: string; // emoji char, SVG data URL, or uploaded image data URL
+  x: number; // 0..1 normalized center X on frame
+  y: number; // 0..1 normalized center Y on frame
+  sizeMm: number; // physical max dimension in mm
+  rotation: number; // degrees (-180..180)
+  opacity: number; // 0.1..1
+  flipH: boolean;
+  shadowEnabled: boolean;
+  shadowBlurMm: number;
+  shadowColor: string;
 }
 
 export interface CollagePinnedFocal {
@@ -138,6 +180,8 @@ export interface CollageConfig {
   quantity: number;
   layoutStyle: CollageLayoutStyle;
   layoutSeed?: number;
+  layoutLocked?: boolean;
+  lockedTopIndex?: number | null;
   pinnedFocal?: CollagePinnedFocal | null;
   gapMm: number;
   marginMm: number;
@@ -177,6 +221,13 @@ export interface AppUpdateStatusPayload {
   message?: string;
 }
 
+export interface SavedCustomSticker {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
 export interface AkashDesktopBridge {
   platform: string;
   isDesktop: boolean;
@@ -188,6 +239,20 @@ export interface AkashDesktopBridge {
   checkForUpdates?: () => Promise<{ ok: boolean; version?: string; error?: string }>;
   downloadUpdate?: () => Promise<{ ok: boolean; error?: string }>;
   installUpdate?: () => Promise<{ ok: boolean }>;
+  listCustomStickers?: () => Promise<SavedCustomSticker[]>;
+  saveCustomSticker?: (
+    name: string,
+    dataUrl: string
+  ) => Promise<{ ok: boolean; item?: SavedCustomSticker; sticker?: SavedCustomSticker; error?: string }>;
+  deleteCustomSticker?: (id: string) => Promise<{ ok: boolean }>;
+  openCustomStickersFolder?: () => Promise<{ ok: boolean; path?: string; error?: string }>;
+  listCustomBackgrounds?: () => Promise<SavedCustomSticker[]>;
+  saveCustomBackground?: (
+    name: string,
+    dataUrl: string
+  ) => Promise<{ ok: boolean; item?: SavedCustomSticker; error?: string }>;
+  deleteCustomBackground?: (id: string) => Promise<{ ok: boolean }>;
+  openCustomBackgroundsFolder?: () => Promise<{ ok: boolean; path?: string; error?: string }>;
   onUpdateStatus?: (callback: (payload: AppUpdateStatusPayload) => void) => () => void;
 }
 
